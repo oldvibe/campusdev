@@ -34,5 +34,11 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertEqual(main(['disk']), 0)
         self.assertIn('free_bytes', json.loads(output.getvalue()))
 
+    def test_invalid_cleanup_target_is_visible_in_json(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(main(['cleanup', '--json', '--targets', 'not-supported']), 0)
+        self.assertEqual(json.loads(output.getvalue())['unsupported_targets'], ['not-supported'])
+
 if __name__ == '__main__':
     unittest.main()

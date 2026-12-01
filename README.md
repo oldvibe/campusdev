@@ -1,62 +1,118 @@
 # CampusDev
 
-A small, read-only Linux diagnostic toolkit for students working on shared or restricted development machines. Independent project; not affiliated with 42 or 1337.
+CampusDev is a dependency-free Linux developer toolkit for students using
+shared, restricted, or low-resource machines. It turns local system facts into
+a readable terminal dashboard and keeps JSON output clean for shell automation.
+It is an independent project and is not affiliated with 42 or 1337.
+
+> CampusDev reads local system state. It does not send telemetry, require sudo,
+> scan a network, execute project scripts, fetch Git remotes, or make Docker
+> changes. Its cleanup command is intentionally much narrower than a general
+> cache remover.
 
 ## Quick start
-Python 3.9+ is required. No sudo or third-party runtime dependencies.
 
-```sh
-python3 -m campusdev doctor
-python3 -m campusdev disk --path "$HOME"
-python3 -m campusdev git --path .
-python3 -m campusdev cache
-```
-
-Run these commands from the repository root. Optional installation in a virtual environment: `python3 -m venv .venv`, `source .venv/bin/activate`, `python -m pip install .`.
-
-- `doctor`: available tools and home filesystem space.
-- `disk`: filesystem capacity for a selected path (not a user quota).
-- `git`: branch and changed-entry count without optional Git index writes.
-- `cache`: approximate logical sizes of common cache directories; does not follow symlinks or delete files. Large directories may take time to scan. Permission errors can make totals incomplete.
-
-Output is JSON for scripting. Diagnostics are local; no telemetry. Review paths and branch names before sharing output.
-
-## Testing
-`python3 -m unittest discover -s tests -v`
-
-## Status
-Prototype v0.3.0. Adoption and external contributions are not yet established. Feedback and reproducible bug reports are welcome.
-
-See CONTRIBUTING.md for contribution guidance and ROADMAP.md for planned work.
-
-## Version 0.3.0 — additional commands
-
-Run `python3 -m campusdev COMMAND` (or `campusdev COMMAND` after installation).
-
-| Command | Purpose |
-| --- | --- |
-| `cleanup` | Preview old logs in CampusDev's own cache only |
-| `cleanup --apply` | Delete eligible logs only after typing DELETE |
-| `docker` | Local Docker version, Compose and container status |
-| `ports` | Local listening TCP/UDP sockets via ss; no network scanning |
-| `memory` | Linux system memory and top processes by RSS |
-| `cpp` | Check C/C++ compiler and debugging tool versions |
-| `setup` | User-space setup recommendations, no automatic installation |
-| `dashboard` | Interactive numbered terminal menu |
-| `project --path .` | Detect build manifests and required tools, without running builds |
-| `git-assistant --path .` | Explain local Git status and suggest next steps |
-
-Cleanup does not delete browser, IDE, npm or Maven caches. It is intentionally limited to user-owned regular log files older than seven days in `~/.cache/campusdev`. Dashboard cleanup is preview-only. Docker checks require an installed CLI and access to the configured daemon. Memory figures are system-visible, not a per-user quota. Git advice is based on locally cached state.
-
-## Terminal experience (v0.3.0)
-
-Interactive terminals now show a colored command center, storage and RAM gauges,
-readable sizes, status indicators and structured diagnostic sections. Redirected
-output retains JSON by default for scripts. Use `--json` to explicitly select JSON,
-`--pretty` to force the formatted report, and `--no-color` or `NO_COLOR=1` for plain text.
+Python 3.9+ and Linux are required. No runtime package needs to be downloaded.
 
 ```sh
 python3 -m campusdev dashboard
 python3 -m campusdev doctor --pretty
-python3 -m campusdev disk --json
+python3 -m campusdev disk --path "$HOME" --depth 4 --pretty
+python3 -m campusdev project --path . --pretty
 ```
+
+For a dedicated user-local installation:
+
+```sh
+make setup
+.venv/bin/campusdev dashboard
+```
+
+Use `NO_COLOR=1`, `--no-color`, or `TERM=dumb` for a plain terminal. Redirected
+diagnostics produce JSON by default; `--json` explicitly selects it and
+`--pretty` forces the formatted view. Do not combine `--json` with an
+interactive dashboard or `cleanup --apply`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `dashboard [--watch --interval 1]` | Health overview and keyboard-numbered command center; watch mode refreshes local snapshots. |
+| `doctor` | System, CPU, memory, home filesystem, and development-tool health. |
+| `cpu` | CPU model, physical/logical cores when exposed, short-interval total/per-core usage, load, and top visible processes. |
+| `memory` | RAM/swap usage plus top visible processes by memory. |
+| `disk` / `storage` | Mounted filesystem capacity, bounded logical directory scan, largest accessible files/directories, developer artefacts, and quota when exposed. |
+| `cache` | Read-only logical sizes for recognised user developer caches. |
+| `network` | Local interfaces, addresses where `ip` is available, interface counters, and local listening ports. |
+| `ports` | Local listening TCP/UDP sockets via `ss`; no network probe is sent. |
+| `docker` | Client/daemon/Compose availability, containers, images, volumes, networks, and Docker disk report; never removes anything. |
+| `git` | Local porcelain Git status with staged, unstaged, untracked, conflict, and ahead/behind counts. |
+| `git-assistant` | Read-only Git overview, credential-redacted remotes, recent commits, stashes, branches, and safe advice. |
+| `project` | Detects Python, Node/TypeScript, Angular, Java/Maven/Gradle, C/C++/CMake/Make, Go, Rust, and Compose manifests without running them. |
+| `cpp` | GCC, Clang, CC, C++, Make, GDB, Valgrind, and Norminette availability/version checks. |
+| `setup` | Bash/Zsh, PATH, virtual environment, Git identity, and installed-tool recommendations; changes nothing. |
+| `system` | OS, kernel, architecture, host, uptime, current shell, and current user. |
+| `cleanup` | Dry-run preview of CampusDev's own old logs only. |
+
+Useful storage options are `--path PATH`, `--depth N`, `--limit N`, `--sort`
+(`size`, `name`, or `percent`), and `--time-limit SECONDS`. A time or depth limit returns an honest *partial* scan;
+CampusDev never invents the unscanned size. `--time-limit 0` disables the time
+cap. The Python API also accepts a cancellation event in `scan_directory()` for
+integrators building a different front end.
+
+## Safe cleanup
+
+`cleanup` is dry-run by default. The only supported deletion target is a
+user-owned, unlinked regular `*.log` file older than seven days in
+`~/.cache/campusdev`. Before deletion it checks every candidate again by
+directory file descriptor, owner, inode, device, type, link count, modification
+time, and `O_NOFOLLOW`; it then asks the user to type `DELETE`.
+
+```sh
+python3 -m campusdev cleanup --pretty
+python3 -m campusdev cleanup --apply
+```
+
+It never deletes browser, IDE, npm, Maven, Gradle, project, Git, credential, or
+configuration data. This conservative scope is deliberate.
+
+## Make targets
+
+`make` and `make help` show the current target reference. The most common
+targets are `setup`, `run`, `doctor`, `disk`, `memory`, `docker`, `git`,
+`ports`, `project`, `cpp`, `cleanup`, `test`, `coverage`, `lint`, `format`,
+`check`, `build`, `install`, `uninstall`, `clean`, `fclean`, `re`, `version`,
+and `ci`. Pass a path to Make commands with `TARGET_PATH=/some/project`.
+
+The project deliberately uses a stdlib quality gate and trace report so these
+targets work without downloading a formatter, linter, or coverage package.
+`make coverage` writes its detailed data to `.coverage-trace/`; generated data
+is removed by `make clean`.
+
+## Accuracy and limits
+
+- CPU use is a short `/proc/stat` sample, not a fabricated rolling graph.
+- Memory and process data are system-visible; containers/cgroups and permissions
+  can restrict what is visible.
+- Directory values are *logical* unique regular-file sizes. Symlinks are not
+  followed; hard links are counted once. They are not filesystem allocation or
+  quota figures.
+- Quota is shown only if a system `quota -s` invocation succeeds. Filesystem
+  capacity and directory size are always labelled separately.
+- Docker, `ss`, `ip`, Git, and tool diagnostics degrade to actionable
+  unavailable/error states when a command is absent or access is denied.
+- Screenshots are intentionally not included: the interface adapts to terminal
+  dimensions and colour support, so static captures would not be a reliable
+  representation of every environment.
+
+## Development
+
+```sh
+make check
+make coverage
+make build
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/INSTALLATION.md](docs/INSTALLATION.md),
+and [ROADMAP.md](ROADMAP.md).

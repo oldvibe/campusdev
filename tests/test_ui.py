@@ -25,3 +25,18 @@ class UITests(unittest.TestCase):
         out=io.StringIO()
         with contextlib.redirect_stdout(out): Terminal(False).bar('RAM',95)
         self.assertIn('95.0%',out.getvalue())
+    def test_special_reports_render_without_ansi(self):
+        ui = Terminal(False)
+        out = io.StringIO()
+        cpu = {'model': 'CPU', 'physical_cores': 1, 'logical_cores': 2, 'utilization_percent': 10,
+               'load_averages': [1, 2, 3], 'per_core_utilization_percent': [10], 'top_processes': []}
+        memory = {'utilization_percent': 20, 'total_bytes': 1024, 'available_bytes': 512,
+                  'swap_used_bytes': 0, 'swap_total_bytes': 0, 'top_processes': [], 'scope': 'local'}
+        network = {'interfaces': [], 'listening_ports': {'available': False, 'error': 'denied'}, 'scope': 'local'}
+        with contextlib.redirect_stdout(out):
+            ui.report('cpu', cpu)
+            ui.report('memory', memory)
+            ui.report('network', network)
+        self.assertIn('TOP PROCESSES BY CPU', out.getvalue())
+        self.assertIn('denied', out.getvalue())
+        self.assertNotIn('\x1b', out.getvalue())
