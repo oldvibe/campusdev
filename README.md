@@ -1,5 +1,10 @@
 # CampusDev
 
+[![CI](https://github.com/oldvibe/campusdev/actions/workflows/ci.yml/badge.svg)](https://github.com/oldvibe/campusdev/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**Local Linux diagnostics for developers on shared and restricted machines.**
+
 CampusDev is a dependency-free Linux developer toolkit for students using
 shared, restricted, or low-resource machines. It turns local system facts into
 a readable terminal dashboard and keeps JSON output clean for shell automation.
@@ -10,11 +15,20 @@ It is an independent project and is not affiliated with 42 or 1337.
 > changes. Its cleanup command is intentionally much narrower than a general
 > cache remover.
 
+## Highlights
+
+- **Operational visibility:** inspect compute, process, storage, Docker, Git and local networking from one terminal.
+- **Automation-friendly:** structured JSON for redirected output and human-readable views for interactive use.
+- **Restricted environments:** no daemon, sudo, runtime dependencies or remote service required.
+- **Conservative by design:** bounded scans, explicit partial results, read-only diagnostics and narrowly scoped cleanup.
+
 ## Quick start
 
 Python 3.9+ and Linux are required. No runtime package needs to be downloaded.
 
 ```sh
+git clone https://github.com/oldvibe/campusdev.git
+cd campusdev
 python3 -m campusdev dashboard
 python3 -m campusdev doctor --pretty
 python3 -m campusdev disk --path "$HOME" --depth 4 --pretty
@@ -59,6 +73,29 @@ Useful storage options are `--path PATH`, `--depth N`, `--limit N`, `--sort`
 CampusDev never invents the unscanned size. `--time-limit 0` disables the time
 cap. The Python API also accepts a cancellation event in `scan_directory()` for
 integrators building a different front end.
+
+## Architecture
+
+~~~mermaid
+flowchart LR
+  CLI[CLI and dashboard] --> collectors[Linux collectors]
+  CLI --> storage[Storage traversal]
+  CLI --> advanced[Project, Git, Docker and cleanup]
+  collectors --> state[Local system state]
+  storage --> files[Local filesystem]
+  advanced --> state
+  CLI --> ui[Terminal renderer / JSON output]
+~~~
+
+| Module | Responsibility |
+| --- | --- |
+| [`__main__.py`](campusdev/__main__.py) | Argument parsing, routing, output selection and dashboard event loop |
+| [`collectors.py`](campusdev/collectors.py) | Linux system facts and bounded local commands |
+| [`storage.py`](campusdev/storage.py) | Directory traversal, inode de-duplication, limits and quota |
+| [`advanced.py`](campusdev/advanced.py) | Higher-level diagnostics and cleanup validation |
+| [`ui.py`](campusdev/ui.py) | Responsive ANSI/plain-terminal rendering |
+
+See the [architecture and extension guide](docs/ARCHITECTURE.md) for details.
 
 ## Safe cleanup
 
@@ -108,6 +145,7 @@ is removed by `make clean`.
 ## Development
 
 ```sh
+make test
 make check
 make coverage
 make build
@@ -116,3 +154,9 @@ make build
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/INSTALLATION.md](docs/INSTALLATION.md),
 and [ROADMAP.md](ROADMAP.md).
+
+CI verifies the project on Python 3.9, 3.10, 3.11 and 3.12 on Linux. Automated tests cover CLI output, collectors, storage, terminal rendering and advanced diagnostics. See [CHANGELOG.md](CHANGELOG.md) for release history and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations.
+
+## License
+
+MIT License. Copyright (c) 2026 CampusDev contributors. See [LICENSE](LICENSE).
